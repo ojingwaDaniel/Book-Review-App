@@ -14,17 +14,28 @@ class Book extends Model
     {
         return $this->hasMany(Review::class);
     }
+    public function getRouteKeyName(){
+        return "slug";
+    }
     public function scopeTitle(Builder $query, string $title)
     {
         return $query->where("title", "LIKE", "%$title%");
     }
+    public function scopeWithPopularCount(Builder $query, $from = null, $to = null){
+        return $query->withCount(["reviews" => fn(Builder $q) => $this->DateRangeSort($q, $from, $to)])->orderBy("reviews_count", "desc");
+
+
+    }
     public function scopePopular(Builder $query, $from = null, $to = null)
     {
-        return $query->withCount(["reviews" => fn(Builder $q) => $this->DateRangeSort($q, $from, $to)])->orderBy("reviews_count", "desc");
+        return $query->withPopularCount();
+    }
+    public function scopeWithHigestRatedCount(Builder $query, $from = null, $to = null){
+         return $query->withAvg(["reviews" => fn(Builder $q) => $this->DateRangeSort($q,  $from, $to)], "rating")->orderBy("reviews_avg_rating", "desc");
     }
     public function scopeHighestRated(Builder $query, $from = null, $to = null)
     {
-        return $query->withAvg(["reviews" => fn(Builder $q) => $this->DateRangeSort($q,  $from, $to)], "rating")->orderBy("reviews_avg_rating", "desc");
+        return $query->withHigestRatedCount();
     }
     public function scopeMinReviews(Builder $query, int $minNum)
     {
@@ -55,5 +66,11 @@ class Book extends Model
     public function scopeHighestRatedLast6Month(Builder $query)
     {
         return $query->highestRated(now()->subMonths(6), now())->popular(now()->subMonths(6), now())->minReviews(5);
+    }
+
+
+    protected static function booted(){
+        static::updated(fn(Book $book) => cache()->forget("book". $book->id));
+        static::deleted(fn(Book $book) => cache()->forget("book" . $book->id));
     }
 }

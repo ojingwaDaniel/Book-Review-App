@@ -22,15 +22,16 @@ class BookController extends Controller
             "popular_last_6months" => $books->popularLast6Month(),
             "highest_rated_last_month" => $books->highestRatedLastMonth(),
             "highest_rated_last_6months" => $books->highestRatedLast6Month(),
-            default => $books->latest()
+            default => $books->latest()->withPopularCount()->withHigestRatedCount()
         };
-       
+
         $cacheKeys = 'books:' . $filter . ':' . $title . ':page:' . request('page', 1);
         $books = cache()->remember(
             $cacheKeys,
             3600,
             function () use ($books) {
-                return $books->paginate(10)->withQueryString();
+                return
+                $books->paginate(10)->withQueryString();
             }
         );
         return view("books.index", compact("books"));
@@ -58,13 +59,19 @@ class BookController extends Controller
     public function show(Book $book)
     {
         $cacheKey = "book:" . $book->id;
-        $book = cache()->remember($cacheKey, 3600, fn() => $book->load([
-            "reviews" => fn($query) => $query->latest()
-        ]));
-        
-        return view("books.show", compact("book"));
 
+        $book = cache()->remember($cacheKey, 3600, function () use ($book) {
+            return Book::with([
+                'reviews' => fn($query) => $query->latest()
+            ])
+                ->withPopularCount()
+                ->withHigestRatedCount()
+                ->findOrFail($book->id);
+        });
+
+        return view('books.show', compact('book'));
     }
+
 
     /**
      * Show the form for editing the specified resource.

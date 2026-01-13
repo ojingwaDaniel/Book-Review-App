@@ -18,7 +18,7 @@ class ReviewFactory extends Factory
     {
         return [
             //
-            // "book_id"=> null,
+            "book_id"=> \App\Models\Book::factory(),
             "review"=>fake()->paragraph(),
             "rating"=>fake()->numberBetween(1,5),
             "created_at" => fake()->dateTimeBetween("-2years"),
